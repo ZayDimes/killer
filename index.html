@@ -624,13 +624,22 @@ function act(fn, after, quiet) {
 
 // ---------- Hall of Fame (permanent, stored in the database) ----------
 const hallKey = n => String(n).trim().toLowerCase().replace(/[.#$\[\]\/]/g, '_') || 'someone';
-function addToHall(name) {
+// Every device that sees the game end tries to write it; the game id makes sure it only ever counts once
+let hallSeen = null;
+function addToHall(name, gameId) {
   db.ref('rooms/_hall2/' + hallKey(name)).transaction(h => {
     h = h || { name, count: 0 };
+    h.games = h.games || {};
+    if (gameId && h.games[gameId]) return;                     // already counted this game
+    if (gameId) h.games[gameId] = true;
     h.name = name; h.count = (h.count || 0) + 1;
     return h;
   });
 }
+// One-time catch-up for the 3-in-a-row streaks that didn't make it on (Dec 2026)
+try { db.ref('rooms/_seeds/hof_dec2026').transaction(v => v ? undefined : Date.now(), (e, ok) => {
+  if (ok) ['Bing Bong', 'Michael'].forEach(n => addToHall(n, 'seed_dec2026'));
+}); } catch (e) {}
 function loadHall() {
   db.ref('rooms/_hall2').get().then(s => {
     const box = $('#hof'); if (!box) return;
@@ -764,8 +773,9 @@ function doPlay(g, who, cards) {
         const tw = g.tally[winner] || { w: 0, l: 0 }; tw.w = (tw.w || 0) + 1; g.tally[winner] = tw;
         const tl = g.tally[loser] || { w: 0, l: 0 }; tl.l = (tl.l || 0) + 1; g.tally[loser] = tl;
         const humans = g.order.filter(id => !g.bots[id]).length;
-        g.endInfo = { broken, players: humans,
-                      hall: g.streaks[winner].w % 3 === 0 && humans >= 4 && !g.bots[winner] ? g.names[winner] : null };   // every 3 in a row (3, 6, 9…) counts; needs 4+ real people
+        const lobby = humans + Object.keys(g.waiting || {}).filter(x => !g.bots[x]).length;   // real people in the room, including anyone in the chair
+        g.endInfo = { broken, players: humans, gid: (g.dealId || Date.now()) + '',
+                      hall: g.streaks[winner].w % 3 === 0 && lobby >= 4 && !g.bots[winner] ? g.names[winner] : null };   // every 3 in a row (3, 6, 9…) counts; needs 4+ real people
         const lost3 = g.streaks[loser].l % 3 === 0;
         if (lost3 && firstOut) g.fx.sub = '💀 ' + g.names[loser] + ': ' + g.streaks[loser].l + ' losses in a row';   // same play: add it under the win
         else if (lost3) g.fx = { t: Date.now(), type: 'threeloss', name: g.names[loser] };
@@ -806,7 +816,7 @@ function ultraTaunt(g) {
   const line = TAUNTS[Math.floor(Math.random() * TAUNTS.length)].replace(/\{L\}/g, L);
   setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: w, name: g.names[w], text: line, t: Date.now() }), 1200);
 }
-const hallAfter = g => { ultraTaunt(g); if (g && g.phase === 'over' && g.endInfo && g.endInfo.hall) addToHall(g.endInfo.hall); };   // only the device that ended the game writes it
+const hallAfter = g => { ultraTaunt(g); if (g && g.phase === 'over' && g.endInfo && g.endInfo.hall) addToHall(g.endInfo.hall, roomCode + '_' + g.endInfo.gid); };
 function playSel() {
   const cards = [...sel];
   act(g => doPlay(g, me, cards), hallAfter);
@@ -1793,6 +1803,7 @@ function renderGame(g) {
   const chairNames = Object.values(g.waiting);
   let over = '';
   if (g.phase === 'over') {
+    if (g.endInfo && g.endInfo.hall && hallSeen !== g.endInfo.gid) { hallSeen = g.endInfo.gid; addToHall(g.endInfo.hall, roomCode + '_' + g.endInfo.gid); }   // backup: every phone tries, it only counts once
     const w = g.finished[0], l = g.loser;
     const sw = g.streaks[w] || {}, sl = g.streaks[l] || {};
     const info = g.endInfo || {}, nW = esc(g.names[w]), nL = esc(g.names[l]);
