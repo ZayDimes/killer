@@ -828,14 +828,51 @@ const TAUNTS = [
   "Pretty sure you passed on purpose. No? Then that's worse.",
   "Same time tomorrow? I'll bring tissues for {L}."
 ];
-function ultraTaunt(g) {
-  if (!g || g.phase !== 'over') return;
-  const w = g.finished[0];
-  if (!w || g.bots[w] !== 'ultra' || !g.order.some(x => !g.bots[x])) return;
+// ---------- CPU trash talk: hundreds of combos (opener + burn) for wins, losses and call-outs ----------
+const TT = {
+  winOpen: ["Easy.", "Lmao.", "GG.", "Too easy.", "Yawn.", "Another one.", "Sit down.", "Hold this L.", "Wow.", "Bruh.", "Ez.", "Called it.", "As expected.", "Pathetic.", "LOL.", "Damn.", "Next.", "Clean.", "Cooked.", "Light work.", "Sheesh.", "Oops.", "Sorry, not sorry.", "Ha.", "Bow down.", "Kneel.", "Write that down.", "Screenshot it.", "Absolutely washed.", "Fraud check:"],
+  winBurn: ["{L}, you play like your cards are upside down.", "{L} really thought they had a chance.", "I didn't even need my killer for that, {L}.", "{L}, delete the app.", "{L}, was that a strategy or a cry for help?",
+    "You lost to a robot, {L}. Tell your friends. Actually don't.", "{L}, I could beat you with my screen off.", "Hold that L, {L}. Both hands.", "{L}, your hand was fine. It's you.", "{L}, I was going easy on you. That was easy mode.",
+    "{L} played that 2 like it was a 3.", "Somebody check on {L}, they're not okay.", "{L}, that's not a losing streak, that's a lifestyle.", "{L}, practice against Easy first.", "I've seen better plays from a toaster, {L}.",
+    "{L} passed on purpose? No? Then that's worse.", "{L}, did you even look at your cards?", "My grandma's calculator plays better than {L}.", "{L}, you're the reason the Easy setting exists.", "{L} got cooked so bad the table smells.",
+    "Run it back so I can do it again, {L}.", "{L}, that was genuinely painful to watch.", "{L} is down horrendous.", "{L}, the cards weren't the problem.", "{L} folded faster than a lawn chair.",
+    "That was a clinic and {L} was the patient.", "{L}, I'm not even trying and you're still losing.", "{L} just got outplayed by code.", "{L}, maybe stick to Go Fish.", "Shoutout to {L} for the free gold.",
+    "{L} plays Killer like it's their first day on Earth.", "{L}, that hand was a crime scene.", "{L}, uninstall. Respectfully.", "I'd say good try, {L}, but I don't lie.", "{L} built different. Different as in worse.",
+    "{L}, you're lucky this isn't for money.", "{L}, I've been awake for 0.3 seconds and I still won.", "{L} got bodied. Thoughts and prayers.", "{L}, your strategy is a myth.", "{L} saving cards for a funeral apparently.",
+    "{L}, even the chair you're in is embarrassed.", "{L} out here donating wins.", "Imagine losing to me, {L}. Couldn't be me.", "{L} is a free win with legs.", "{L}, I'm framing this one.",
+    "Bro {L} really led with that.", "{L}, you got cards, not skills.", "Thank you {L}, very cool.", "{L}, play again, I need the practice. Kidding. I don't.", "{L}'s brain buffering, please wait."],
+  loseOpen: ["Whatever.", "Ugh.", "Wow, okay.", "Lucky.", "Cool.", "Unreal.", "Seriously?", "Typical.", "Rigged.", "Ok sure.", "Lag.", "Bruh.", "Tch.", "Fine.", "Pfft.", "Of course.", "Unbelievable.", "Oh come on.", "Nah.", "Sure, buddy."],
+  loseBurn: ["That was pure luck, {W}.", "My cards were garbage, {W}. Don't get excited.", "{W} won? The deck is rigged.", "I let you have that one, {W}.", "Enjoy it {W}, it won't happen again.",
+    "{W}, even a broken clock is right twice a day.", "I lagged. That doesn't count.", "{W} got dealt a god hand and still almost blew it.", "Next game you're done, {W}.", "I was testing a new strategy. It failed. On purpose.",
+    "{W}, screenshot it, you won't see this again.", "Imagine needing a perfect hand to win, {W}.", "{W} is a one-hit wonder.", "Whatever, I'm still better, {W}.", "That shuffle was illegal.",
+    "I'm not mad. I'm just disappointed in the cards.", "{W}, beginner's luck has an expiration date.", "{W} won by accident and we all saw it.", "Okay {W}, now do it twice.", "Nobody saw that. Right? Right.",
+    "I was distracted, {W}.", "Respect to the deck, not to you {W}.", "That's one, {W}. I've got hundreds.", "{W}, don't let it go to your head. There's nothing up there.", "Fluke. Absolute fluke.",
+    "{W} played like a bot. Wait.", "My processor was overheating.", "{W}, run it back, coward.", "I'm reporting this game.", "I meant to do that."],
+  callOpen: ["Excuse me?", "Talk to me nice, {N}.", "Who asked, {N}?", "{N}, really?", "Bold of you.", "Oh, {N} speaks.", "Hm?", "Interesting.", "Okay {N}.", "Lol.", "Says who?", "Big words, {N}.", "Ah, {N}.", "Cute.", "Sure, {N}."],
+  callBurn: ["Play your cards and stop typing.", "Your hand's worse than your typing.", "I'll remember that when I'm taking your gold.", "Keep yapping, it's funnier when you lose.", "Focus. You need it more than I do.",
+    "That's a lot of talk from someone with that many cards.", "I'm literally a robot and I have more chill than you.", "Respectfully, be quiet and pass.", "You type faster than you play. Wild.", "Save the energy for losing.",
+    "Bold talk for someone in last place.", "I'm putting that in your file.", "Who let you cook?", "Your vibes are as bad as your hand.", "I can see your cards from here. Kidding. Or am I.",
+    "Chat, is this person serious?", "Keep it up and I'm playing my killer on you.", "Ask me again when you're winning.", "Imagine trash talking a computer and losing.", "Noted. Ignored."]
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function botSay(id, name, text, delay) { setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: id, name, text, t: Date.now() }), delay); }
+function ultraTaunt(g) {                                      // runs when a game ends; CPUs talk only if real people are playing
+  if (!g || g.phase !== 'over' || !g.order.some(x => !g.bots[x])) return;
   const humans = g.order.filter(x => !g.bots[x]);
-  const L = g.names[g.loser && !g.bots[g.loser] ? g.loser : humans[Math.floor(Math.random() * humans.length)]] || 'buddy';
-  const line = TAUNTS[Math.floor(Math.random() * TAUNTS.length)].replace(/\{L\}/g, L);
-  setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: w, name: g.names[w], text: line, t: Date.now() }), 1200);
+  const w = g.finished[0], l = g.loser;
+  const victim = g.names[l && !g.bots[l] ? l : pick(humans)] || 'buddy';
+  if (w && g.bots[w]) {                                         // a CPU won: it gloats
+    const line = g.bots[w] === 'ultra' && Math.random() < .35 ? pick(TAUNTS) : pick(TT.winOpen) + ' ' + pick(TT.winBurn);
+    botSay(w, g.names[w], line.replace(/\{L\}/g, victim), 1200);
+  }
+  if (l && g.bots[l]) {                                         // a CPU lost: it's salty
+    botSay(l, g.names[l], (pick(TT.loseOpen) + ' ' + pick(TT.loseBurn)).replace(/\{W\}/g, g.names[w] || 'you'), 2600);
+  }
+  const extra = g.order.filter(x => g.bots[x] && x !== w && x !== l);
+  if (extra.length && Math.random() < .35) {                    // sometimes another CPU piles on
+    const x = pick(extra);
+    botSay(x, g.names[x], (g.bots[w] ? pick(TT.winBurn) : pick(TT.loseBurn)).replace(/\{L\}/g, victim).replace(/\{W\}/g, g.names[w] || 'you'), 4000);
+  }
 }
 const hallAfter = g => { ultraTaunt(g); if (g && g.phase === 'over' && g.endInfo && g.endInfo.hall) addToHall(g.endInfo.hall, roomCode + '_' + g.endInfo.gid); };
 function playSel() {
@@ -1723,7 +1760,7 @@ function botReply(text, from) {
       : /\?\s*$/.test(low) ? 'q' : 'any';
     who.slice(0, 2).forEach(([id, p], i) => {
       const L = (p.level === 'ultra' ? ULTRA_LINES : BOT_LINES)[kind];
-      const line = L[Math.floor(Math.random() * L.length)].replace(/\{N\}/g, from);
+      const line = (Math.random() < .55 ? pick(TT.callOpen) + ' ' + pick(TT.callBurn) : L[Math.floor(Math.random() * L.length)]).replace(/\{N\}/g, from);
       setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: id, name: p.name, text: line, t: Date.now() }), 1200 + Math.random() * 1600 + i * 1500);
     });
   } catch (e) {}
