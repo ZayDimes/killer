@@ -205,6 +205,15 @@ body.hasbar{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .seat.out{opacity:.5}
 .seat.champ{box-shadow:0 0 0 2px #ffd23f}
 .seat .crown{top:-12px;left:-4px;transform:rotate(-20deg);font-size:18px}
+.seat .tally{display:flex;justify-content:center;align-items:center;gap:5px;white-space:nowrap;font-size:10.5px;margin-top:2px;padding-top:2px;border-top:1px solid #ffffff1f}
+.seat.turn .tally{border-top-color:#0000001f}
+.seat .tally>span{display:inline-flex;align-items:center;gap:1px}
+.seat .stk{border-radius:999px;padding:0 4px;font-weight:800;line-height:1.35}
+.seat .stk.hot{background:#ff6a0040;color:#ffb36b}
+.seat .stk.cold{background:#5aa0ff33;color:#a8cbff}
+.seat.turn .stk.hot{background:#c2410c;color:#fff}
+.seat.turn .stk.cold{background:#1e4fa0;color:#fff}
+body.big .seat .tally{font-size:13px;gap:7px}
 .seat .kick{font-size:10px;padding:0 5px;margin:0 0 0 2px;border-radius:5px}
 .setbox{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#00000030;border-radius:12px;padding:10px;margin:8px auto 0;max-width:420px}
 .setbox button{font-size:13px;padding:8px 12px;margin:0}
@@ -1760,8 +1769,8 @@ function renderGame(g) {
     const rot = deg - 90;                                       // "up" = toward the table
     const s = g.streaks[id] || {}, place = g.finished.indexOf(id);
     let badge = '';
-    if ((s.w || 0) >= 3) badge += ` 🔥${s.w}`;
-    if ((s.l || 0) >= 3) badge += ` 📉${s.l}`;
+    if ((s.w || 0) >= 3) badge = `<span class="stk hot">🔥${s.w}</span>`;
+    else if ((s.l || 0) >= 3) badge = `<span class="stk cold">📉${s.l}</span>`;
     const n = place >= 0 ? 0 : g.hands[id].length;
     const status = place === 0 ? '🏆 winner' : place > 0 ? (g.phase === 'over' && id === g.loser ? '😵 loser' : 'out') : `${n} card${n === 1 ? '' : 's'}`;
     const t = g.tally[id] || {};
@@ -1769,7 +1778,7 @@ function renderGame(g) {
     const backs = id !== me && shown ? `<div class="hold" style="${pos(-ux * (edge - 2), -uy * (edge - 2))};transform:rotate(${rot + 180}deg)">${Array.from({ length: shown }, (_, j) => `<i class="bk ${skinCls(skinOf(id))}" style="transform:rotate(${((j - (shown - 1) / 2) * step).toFixed(1)}deg)"></i>`).join('')}</div>` : '';
     const chairEl = `<div class="chairx" style="${pos(-ux * (edge + 12), -uy * (edge + 12))};transform:translate(-50%,-50%) rotate(${rot}deg)"><i class="cback"></i><i class="carm l"></i><i class="carm r"></i><i class="cseat"></i></div>`;
     return chairEl + backs + `<div class="seat ${id === g.turn && g.phase === 'play' ? 'turn' : ''} ${place >= 0 ? 'out' : ''} ${id === g.champ ? 'champ' : ''}" style="${pos(0, 0)}">
-      ${id === g.champ ? '<div class="crown">👑</div>' : ''}<div class="n">${esc(g.names[id])}${id === me ? ' (you)' : ''}</div><div>${status}${room.host === me && id !== me ? ` <button class="kick" onclick="kick('${id}')">✕</button>` : ''}</div><div class="tally">🏆${t.w || 0} 💀${t.l || 0}${badge}</div></div>`;
+      ${id === g.champ ? '<div class="crown">👑</div>' : ''}<div class="n">${esc(g.names[id])}${id === me ? ' (you)' : ''}</div><div>${status}${room.host === me && id !== me ? ` <button class="kick" onclick="kick('${id}')">✕</button>` : ''}</div><div class="tally"><span>🏆${t.w || 0}</span><span>💀${t.l || 0}</span>${badge}</div></div>`;
   }).join('');
   const space = N >= 3 ? ringW - 2 * (BIG ? 136 : 106) : ringW - (BIG ? 90 : 70);          // room left in the middle of the table
   // The played cards sit on the table's middle line, so they can use more width when no seat is at that height
