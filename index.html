@@ -645,6 +645,18 @@ function addToHall(name, gameId) {
     return h;
   });
 }
+// One-time gift: the first device signed in as "Michael" gets 3,000 gold (only ever once)
+function giftCheck() {
+  try {
+    const nm = (localStorage.getItem('killer_name') || '').trim().toLowerCase();
+    if (nm !== 'michael') return;
+    db.ref('rooms/_seeds/gift_michael_3000').transaction(v => v ? undefined : { id: me, t: Date.now() }, (e, ok) => {
+      if (!ok) return;
+      profRef().transaction(p => { p = p || {}; p.gold = (p.gold || 0) + 3000; return p; }, (e2, ok2) => { if (ok2) setTimeout(() => flash('🎁 Gift: +3,000 gold!'), 800); });
+    });
+  } catch (e) {}
+}
+setTimeout(giftCheck, 1500);
 // One-time catch-up for the 3-in-a-row streaks that didn't make it on (Dec 2026)
 try { db.ref('rooms/_seeds/hof_dec2026').transaction(v => v ? undefined : Date.now(), (e, ok) => {
   if (ok) ['Bing Bong', 'Michael'].forEach(n => addToHall(n, 'seed_dec2026'));
@@ -1355,7 +1367,7 @@ function listenOnline() {
     }, 'Join', 'No thanks');
   }, 'db.ref'));
 }
-function saveName(v) { v = v.trim(); if (v) { localStorage.setItem('killer_name', v); updatePresence(); } }
+function saveName(v) { v = v.trim(); if (v) { localStorage.setItem('killer_name', v); updatePresence(); giftCheck(); } }
 
 
 // ---------- Gold + card skins ----------
