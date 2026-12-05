@@ -1680,6 +1680,53 @@ function sendChat() {
   const name = (room && room.players && room.players[me] && room.players[me].name) || localStorage.getItem('killer_name') || 'Someone';
   db.ref('rooms/' + roomCode + '/chat').push({ by: me, name, text: text.slice(0, 200), t: Date.now() });
   inp.value = '';
+  botReply(text, name);
+}
+
+// ---------- CPUs answer when you talk to them ----------
+const BOT_LINES = {
+  hi:     ["Hey {N} 👋", "Yo {N}.", "What's up {N}?", "Hey hey. Ready to lose?"],
+  gg:     ["GG {N}, good game.", "GG. Run it back?", "Good game, that was close.", "GG! You played that well."],
+  cheat:  ["Cheating? Me? I'm just a bunch of if-statements, {N}.", "I don't cheat, I just count cards. Allegedly.", "Sounds like something a loser would say 😇"],
+  hurry:  ["Relax, I'm thinking.", "Good things take time, {N}.", "Patience. I'm planning your downfall."],
+  q:      ["Hmm, maybe.", "Ask me after this hand.", "Honestly? No idea.", "Yes. Probably. Who knows.", "You'll find out soon enough."],
+  mean:   ["Rude. I'll remember that.", "Words hurt, {N}. So will my next play.", "Wow. Okay. Noted. 🤖"],
+  nice:   ["Thanks {N}! 😊", "Appreciate it.", "Aw, you're alright too."],
+  any:    ["Beep boop. I heard that.", "Who, me?", "I'm listening, {N}.", "Focus on your cards, {N}.", "Noted.", "👀"]
+};
+const ULTRA_LINES = {
+  hi:     ["Oh, it's you again, {N}.", "Hi {N}. You're going to lose.", "Sup. Hope you brought tissues."],
+  gg:     ["GG? It wasn't even close, {N}.", "Good game for me. Rough one for you.", "Run it back. I need the gold."],
+  cheat:  ["Cheating? I'm just better than you, {N}.", "Lmao, cope.", "Skill issue, {N}."],
+  hurry:  ["Rushing won't save you.", "I'm savoring this, {N}.", "Relax. You're losing either way."],
+  q:      ["Does it matter? You'll lose anyway.", "Yes. Next question.", "Figure it out, {N}."],
+  mean:   ["Damn, {N}. Talk is cheap. Play better.", "That's cute. Check the scoreboard.", "Keep talking. It's funnier when you lose."],
+  nice:   ["I know.", "Flattery won't save your hand, {N}.", "Thanks. Still beating you."],
+  any:    ["Did you say something?", "Shh. I'm winning.", "Mhm. Sure, {N}.", "You talk a lot for someone with that many cards."]
+};
+function botReply(text, from) {
+  try {
+    if (!room || !room.players) return;
+    const bots = Object.entries(room.players).filter(([, p]) => p.bot);
+    if (!bots.length) return;
+    const low = text.toLowerCase();
+    const clean = n => n.replace(/[^a-z0-9 ]/gi, '').trim().toLowerCase();
+    let who = bots.filter(([, p]) => { const n = clean(p.name); return n && low.includes(n); });
+    if (!who.length && /\b(cpu|cpus|bot|bots|robot|robots|computer)s?\b/.test(low)) who = [bots[Math.floor(Math.random() * bots.length)]];
+    if (!who.length) return;
+    const kind = /\b(gg|good game|wp|well played)\b/.test(low) ? 'gg'
+      : /\b(cheat|cheating|cheater|rigged|hack)/.test(low) ? 'cheat'
+      : /\b(hurry|come on|cmon|c'mon|slow|go already|play already)\b/.test(low) ? 'hurry'
+      : /\b(trash|suck|sucks|bad|stupid|dumb|idiot|garbage|hate|loser|shut up|stfu|fuck|shit|bitch)\b/.test(low) ? 'mean'
+      : /\b(nice|good job|great|love|thanks|thank you|ty|respect)\b/.test(low) ? 'nice'
+      : /\b(hi|hey|hello|yo|sup|what'?s up|wassup|howdy)\b/.test(low) ? 'hi'
+      : /\?\s*$/.test(low) ? 'q' : 'any';
+    who.slice(0, 2).forEach(([id, p], i) => {
+      const L = (p.level === 'ultra' ? ULTRA_LINES : BOT_LINES)[kind];
+      const line = L[Math.floor(Math.random() * L.length)].replace(/\{N\}/g, from);
+      setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: id, name: p.name, text: line, t: Date.now() }), 1200 + Math.random() * 1600 + i * 1500);
+    });
+  } catch (e) {}
 }
 
 function listen() {
