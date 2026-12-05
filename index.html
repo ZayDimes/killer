@@ -1423,7 +1423,7 @@ function goldFor(g, id) {
   const friends = g.order.some(x => x !== id && !g.bots[x]);
   const won = g.finished[0] === id, out = [];
   if (friends) { out.push(['Played with friends', 10]); if (won) out.push(['Beat your friends', 25]); }
-  else if (won) {
+  if (won && g.order.some(x => g.bots[x])) {                     // CPUs pay out too, even with friends at the table
     const bots = g.order.filter(x => g.bots[x]);                   // each CPU you beat pays: Easy 2, Medium 5, Hard 10
     const lv = bots.reduce((a, x) => a + (({ easy: 2, medium: 5, ultra: 25 })[g.bots[x]] || 10), 0);
     out.push(['Beat ' + bots.length + ' CPU' + (bots.length > 1 ? 's' : ''), lv]);
@@ -1431,7 +1431,7 @@ function goldFor(g, id) {
   const st = g.streaks[id] || {};
   if (won && st.w && st.w % 3 === 0) {
     out.push([st.w + ' in a row bonus', 20]);
-    if (!friends) {                                              // CPU streak bonus: every CPU at the table adds to it (Easy 5, Medium 10, Hard 20)
+    if (g.order.some(x => g.bots[x])) {                          // CPU streak bonus: every CPU at the table adds to it (Easy 5, Medium 10, Hard 20)
       const bots = g.order.filter(x => g.bots[x]);
       const cb = bots.reduce((a, x) => a + (({ easy: 5, medium: 10, ultra: 50 })[g.bots[x]] || 20), 0);
       out.push(['🤖 CPU streak bonus ×' + bots.length, cb]);
