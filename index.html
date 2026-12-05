@@ -1930,7 +1930,7 @@ function renderGame(g) {
   if (g.paused) { stopNag(); autoKey = ''; }
   if (autoPassOn && myTurn && !g.paused && g.table && !hasPlay(hand, g.table, g.locked)) {
     const k = g.turn + '|' + JSON.stringify(g.table.c) + '|' + (g.log || '');
-    if (autoKey !== k) { autoKey = k; autoDeadline = Date.now() + 5000; stopNag(); setTimeout(() => { const n = room && room.game; if (autoPassOn && n && !n.paused && n.turn === me && n.log === g.log) pass(true); }, 5000); }
+    if (autoKey !== k) { autoKey = k; const wait = AUTO_WAITS[Math.floor(Math.random() * AUTO_WAITS.length)] + Math.random() * 600; autoDeadline = Date.now() + wait; stopNag(); setTimeout(() => { const n = room && room.game; if (autoKey === k && autoPassOn && n && !n.paused && n.turn === me && n.log === g.log) pass(true); }, wait); }   // random wait so others can't tell it was automatic
   } else if (!autoPassOn && myTurn && !g.paused && g.table && hand.length === 1 && g.table.c.length >= 2) {
     // Auto-pass is off, but 1 card can never beat a pair or bigger: pass for you after 90s
     const k = '90|' + g.turn + '|' + JSON.stringify(g.table.c) + '|' + (g.log || '');
@@ -2006,6 +2006,7 @@ function startNag(key, first) {
 }
 // Auto-pass countdown text
 let autoDeadline = 0;
+const AUTO_WAITS = [2500, 4000, 5500, 7000];   // auto-pass picks one of these each time (plus a little extra)
 function paintCountdown() {
   const el = $('#apcount'); if (!el) return;
   const left = Math.ceil((autoDeadline - Date.now()) / 1000);
