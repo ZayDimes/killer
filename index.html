@@ -2337,6 +2337,35 @@ function turnFlash() {
   if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
 }
 
+// ---------- Live updates: when a new version is posted, reload at a calm moment and jump right back into the game ----------
+(function autoUpdate() {
+  const hash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; };
+  const get = () => fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : null).then(t => t && t.includes('KILLER') ? hash(t) : null).catch(() => null);
+  let base = null, seen = null, count = 0;
+  get().then(h => base = h);
+  const calm = () => {                                         // don't yank the screen while you're mid-move or typing
+    const n = room && room.game;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.value) return false;
+    if (n && n.phase === 'play' && n.turn === me && sel.size) return false;
+    if ($('#modal') && $('#modal').style.display === 'flex') return false;
+    return true;
+  };
+  setInterval(() => {
+    if (document.hidden) return;
+    get().then(h => {
+      if (h === null || base === null) { if (base === null) base = h; return; }
+      if (h === base) { seen = null; count = 0; return; }
+      if (h !== seen) { seen = h; count = 1; return; }          // must see the new version twice in a row (servers can flip-flop for a minute)
+      count++;
+      if (count >= 2 && calm() && sessionStorage.getItem('killer_upd') !== String(h)) {
+        try { sessionStorage.setItem('killer_upd', String(h)); } catch (e) {}
+        flash('✨ Updating…');
+        setTimeout(() => location.replace(location.pathname + '?v=' + Date.now()), 600);   // your room and hand come right back
+      }
+    });
+  }, 45000);
+})();
+
 // ---------- Boot (auto-rejoin after a disconnect) ----------
 try { listenOnline(); } catch (e) {}
 try { listenProfile(); } catch (e) {}
