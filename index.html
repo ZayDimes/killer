@@ -858,21 +858,22 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function botSay(id, name, text, delay) { setTimeout(() => db.ref('rooms/' + roomCode + '/chat').push({ by: id, name, text, t: Date.now() }), delay); }
 function ultraTaunt(g) {                                      // runs when a game ends; CPUs talk only if real people are playing
   if (!g || g.phase !== 'over' || !g.order.some(x => !g.bots[x])) return;
-  const humans = g.order.filter(x => !g.bots[x]);
-  const w = g.finished[0], l = g.loser;
-  const victim = g.names[l && !g.bots[l] ? l : pick(humans)] || 'buddy';
-  if (w && g.bots[w]) {                                         // a CPU won: it gloats
-    const line = g.bots[w] === 'ultra' && Math.random() < .35 ? pick(TAUNTS) : pick(TT.winOpen) + ' ' + pick(TT.winBurn);
-    botSay(w, g.names[w], line.replace(/\{L\}/g, victim), 1200);
-  }
-  if (l && g.bots[l]) {                                         // a CPU lost: it's salty
-    botSay(l, g.names[l], (pick(TT.loseOpen) + ' ' + pick(TT.loseBurn)).replace(/\{W\}/g, g.names[w] || 'you'), 2600);
-  }
-  const extra = g.order.filter(x => g.bots[x] && x !== w && x !== l);
-  if (extra.length && Math.random() < .35) {                    // sometimes another CPU piles on
-    const x = pick(extra);
-    botSay(x, g.names[x], (g.bots[w] ? pick(TT.winBurn) : pick(TT.loseBurn)).replace(/\{L\}/g, victim).replace(/\{W\}/g, g.names[w] || 'you'), 4000);
-  }
+  // only one phone posts for each game, and only 1-2 CPUs talk
+  db.ref('rooms/' + roomCode + '/taunted/' + (g.dealId || 'x')).transaction(v => v ? undefined : Date.now(), (e, ok) => {
+    if (!ok) return;
+    const humans = g.order.filter(x => !g.bots[x]);
+    const w = g.finished[0], l = g.loser;
+    const victim = g.names[l && !g.bots[l] ? l : pick(humans)] || 'buddy';
+    const lines = [];
+    if (w && g.bots[w]) lines.push([w, (g.bots[w] === 'ultra' && Math.random() < .35 ? pick(TAUNTS) : pick(TT.winOpen) + ' ' + pick(TT.winBurn)).replace(/\{L\}/g, victim)]);
+    if (l && g.bots[l]) lines.push([l, (pick(TT.loseOpen) + ' ' + pick(TT.loseBurn)).replace(/\{W\}/g, g.names[w] || 'you')]);
+    if (!lines.length) {                                        // humans won and lost: one random CPU chimes in
+      const b = g.order.filter(x => g.bots[x]);
+      if (b.length) { const x = pick(b); lines.push([x, pick(TT.winBurn).replace(/\{L\}/g, victim)]); }
+    }
+    const say = lines.length > 1 && Math.random() < .5 ? lines : lines.slice(0, 1);   // sometimes 2, usually 1
+    say.forEach(([id, text], k) => botSay(id, g.names[id], text, 1200 + k * 1800));
+  });
 }
 const hallAfter = g => { ultraTaunt(g); if (g && g.phase === 'over' && g.endInfo && g.endInfo.hall) addToHall(g.endInfo.hall, roomCode + '_' + g.endInfo.gid); };
 function playSel() {
