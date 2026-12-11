@@ -861,16 +861,14 @@ function ultraTaunt(g) {                                      // runs when a gam
   // only one phone posts for each game, and only 1-2 CPUs talk
   db.ref('rooms/' + roomCode + '/taunted/' + (g.dealId || 'x')).transaction(v => v ? undefined : Date.now(), (e, ok) => {
     if (!ok) return;
-    const humans = g.order.filter(x => !g.bots[x]);
     const w = g.finished[0], l = g.loser;
-    const victim = g.names[l && !g.bots[l] ? l : pick(humans)] || 'buddy';
+    if (!l || g.bots[l]) return;                                // CPUs only talk when a real person loses
+    const victim = g.names[l] || 'buddy';
     const lines = [];
+    const b = g.order.filter(x => g.bots[x] && x !== w);
     if (w && g.bots[w]) lines.push([w, (g.bots[w] === 'ultra' && Math.random() < .35 ? pick(TAUNTS) : pick(TT.winOpen) + ' ' + pick(TT.winBurn)).replace(/\{L\}/g, victim)]);
-    if (l && g.bots[l]) lines.push([l, (pick(TT.loseOpen) + ' ' + pick(TT.loseBurn)).replace(/\{W\}/g, g.names[w] || 'you')]);
-    if (!lines.length) {                                        // humans won and lost: one random CPU chimes in
-      const b = g.order.filter(x => g.bots[x]);
-      if (b.length) { const x = pick(b); lines.push([x, pick(TT.winBurn).replace(/\{L\}/g, victim)]); }
-    }
+    if (b.length) lines.push([pick(b), pick(TT.winBurn).replace(/\{L\}/g, victim)]);
+    if (!lines.length) return;
     const say = lines.length > 1 && Math.random() < .5 ? lines : lines.slice(0, 1);   // sometimes 2, usually 1
     say.forEach(([id, text], k) => botSay(id, g.names[id], text, 1200 + k * 1800));
   });
